@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-
+import time
 import os
 import subprocess
 import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
+import re
 
 # --- Настройка стилей для публикации/отчета ---
 plt.rcParams['font.size'] = 11
@@ -24,27 +25,35 @@ def ensure_dirs():
     for d in [DATA_DIR, FIG_DIR, TAB_DIR]:
         os.makedirs(d, exist_ok=True)
 
-def run_cpp_solver(N, alpha, func_id, out_filename):
-    """Вызов C++ бинарника через командную строку."""
-    cmd = [
-        SOLVER_BIN,
-        "--N", str(N),
-        "--alpha", str(alpha),
-        "--func", str(func_id),
-        "--out", out_filename
-    ]
-    result = subprocess.run(cmd, capture_output=True, text=True)
-    if result.returncode != 0:
-        print(f"[ERROR] Ошибка выполнения C++ программы: {result.stderr}")
-        return False
-    return True
+
+def run_cpp_solver(N, alpha, func_id, csv_file):
+    """
+    Запускает C++ бинарник с захватом вывода (без мусора в консоли)
+    и извлекает точное время счета СЛАУ из stdout C++ ядра.
+    """
+    cmd = [SOLVER_BIN, "--N", str(N), "--alpha", str(alpha), "--func", str(func_id), "--out", csv_file]
+    
+    # capture_output=True полностью глушит выводы C++ в консоль
+    res = subprocess.run(cmd, capture_output=True, text=True)
+    
+    if res.returncode != 0:
+        print(f"[ОШИБКА] C++ вернул код {res.returncode} при N={N}: {res.stderr}")
+        return 0.0, False
+
+    # Парсим значение res.solve_time_ms из консольного вывода C++
+    match = re.search(r"Время счета СЛАУ\s*=\s*([\d\.]+)\s*ms", res.stdout)
+    solve_time_ms = float(match.group(1)) if match else 0.0
+
+    return solve_time_ms, True
+
+
 
 def experiment_convergence():
     """
-    Эксперимент 1: Исследование порядка сходимости O(h^2) на тесте 5-й степени (func_id=4).
+    Эксперимент 1: Исследование сходимости O(h^2) и измерение времени C++ ядра.
     """
-    print("\n[--->] Запуск Эксперимента 1: Проверка порядка сходимости O(h^2)...")
-    N_list = [10, 20, 40, 80, 160, 320]
+    print("\n[--->] Запуск Эксперимента 1: Проверка сходимости и времени работы...")
+    N_list = [10, 20, 40, 80, 160, 320, 640, 1280]
     alpha = 1.0
     func_id = 4
 
@@ -54,54 +63,61 @@ def experiment_convergence():
     for N in N_list:
         h = 1.0 / (N + 1)
         csv_file = os.path.join(DATA_DIR, f"conv_N{N}.csv")
-        if run_cpp_solver(N, alpha, func_id, csv_file):
+        
+        # Получаем время, замеренное внутри C++ ядра
+        time_ms, success = run_cpp_solver(N, alpha, func_id, csv_file)
+        
+        if success:
             df = pd.read_csv(csv_file)
             max_err = df['error'].max()
             
-            ratio = (prev_error / max_err) if prev_error is not None else 1.0
-            order = np.log2(ratio) if prev_error is not None else 0.0
+            # Коэффициент уменьшения ошибки E(h)/E(h/2) -> стремится к 4.00
+            ratio = (prev_error / max_err) if (prev_error is not None and max_err > 0) else 0.0
 
             results.append({
                 'N': N,
                 'h': h,
                 'max_error': max_err,
                 'ratio': ratio,
-                'order': order
+                'time_ms': time_ms
             })
             prev_error = max_err
 
     df_res = pd.DataFrame(results)
 
-    # 1. Печать таблицы в консоль
+    # 1. Вывод чистой таблицы в консоль
     print("\n--- Таблица сходимости (func_id = 4) ---")
-    print(f"{'N':>6} | {'h':>12} | {'Max Error':>14} | {'Ratio':>8} | {'P (Порядок)':>10}")
-    print("-" * 60)
-    for _, row in df_res.iterrows():
-        print(f"{int(row['N']):6d} | {row['h']:12.6e} | {row['max_error']:14.6e} | {row['ratio']:8.2f} | {row['order']:10.2f}")
+    print(f"{'N':>6} | {'h':>12} | {'Max Error':>14} | {'Ratio':>8} | {'Время C++ (мс)':>14}")
+    print("-" * 62)
+    for idx, row in df_res.iterrows():
+        ratio_str = f"{row['ratio']:8.2f}" if idx > 0 else "       -"
+        time_str = f"{row['time_ms']:14.3f}" if row['time_ms'] >= 0.001 else "        < 0.001"
+        print(f"{int(row['N']):6d} | {row['h']:12.6e} | {row['max_error']:14.6e} | {ratio_str} | {time_str}")
 
-    # 2. Сохранение таблицы в формате LaTeX
+    # 2. Сохранение таблицы в LaTeX
+    os.makedirs(TAB_DIR, exist_ok=True)
     tex_path = os.path.join(TAB_DIR, "convergence_table.tex")
     with open(tex_path, "w", encoding="utf-8") as f:
         f.write("\\begin{table}[h!]\n\\centering\n")
-        f.write("\\caption{Исследование сходимости разностной схемы на тестовой задаче (func\\_id = 4)}\n")
+        f.write("\\caption{Исследование сходимости разностной схемы и времени счета на тестовой задаче (func\\_id = 4)}\n")
         f.write("\\label{tab:convergence}\n")
         f.write("\\begin{tabular}{|c|c|c|c|c|}\n\\hline\n")
-        f.write("$N$ & $h$ & Погрешность $\\|e\\|_C$ & Коэффициент $E(h)/E(h/2)$ & Порядок $P$ \\\\ \\hline\n")
+        f.write("$N$ & $h$ & Погрешность $\|e\|_C$ & Коэффициент $E(h)/E(h/2)$ & Время работы (мс) \\\\ \\hline\n")
         for idx, row in df_res.iterrows():
             ratio_str = f"{row['ratio']:.2f}" if idx > 0 else "-"
-            order_str = f"{row['order']:.2f}" if idx > 0 else "-"
-            f.write(f"{int(row['N'])} & {row['h']:.5e} & {row['max_error']:.5e} & {ratio_str} & {order_str} \\\\ \\hline\n")
+            time_str = f"{row['time_ms']:.3f}" if row['time_ms'] >= 0.001 else "< 0.001"
+            f.write(f"{int(row['N'])} & {row['h']:.5e} & {row['max_error']:.5e} & {ratio_str} & {time_str} \\\\ \\hline\n")
         f.write("\\end{tabular}\n\\end{table}\n")
     print(f"[OK] LaTeX-таблица сохранена в: {tex_path}")
 
-    # 3. График сходимости в двойном логарифмическом масштабе (Log-Log Plot)
+    # 3. Построение графика сходимости
+    os.makedirs(FIG_DIR, exist_ok=True)
     plt.figure(figsize=(7, 5))
-    plt.loglog(df_res['h'], df_res['max_error'], 'o-', label='Численная погрешность $\|u - u_{h}\|_C$')
+    plt.loglog(df_res['h'], df_res['max_error'], 'o-', label=r'Численная погрешность $\|u - u_{h}\|_C$')
     
-    # Эталонная прямая O(h^2)
     h_ref = df_res['h'].values
     err_ref = df_res['max_error'].iloc[0] * (h_ref / h_ref[0])**2
-    plt.loglog(h_ref, err_ref, 'k--', label='Теоретический порядок $O(h^2)$')
+    plt.loglog(h_ref, err_ref, 'k--', label=r'Теоретический порядок $O(h^2)$')
 
     plt.xlabel("Шаг сетки $h$ (log scale)")
     plt.ylabel("Максимальная погрешность (log scale)")
