@@ -9,7 +9,6 @@
 
 double get_f(double x, double alpha, int func_id) {
     if (func_id == 0) {
-        // Тест 1: кубический многочлен (u^(5) = 0)
         return 6.0 * (alpha - 1.0) + x * x + (alpha - 1.0) * x * x * x;
     } else if (func_id == 1) {
         return 1.0;
@@ -18,7 +17,6 @@ double get_f(double x, double alpha, int func_id) {
     } else if (func_id == 3) {
         return std::sin(M_PI * x);
     } else if (func_id == 4) {
-        // Тест 2: 5-я степень (u^(5) != 0, сходимость O(h^2))
         return (59.0 + alpha) * x * x + std::pow(x, 5);
     }
     return 0.0;
@@ -35,39 +33,39 @@ double get_u_exact(double x, double alpha, int func_id) {
 
 GridResult solve_problem12(int N, double alpha, int func_id, bool verbose) {
     if (N < 4) {
-        throw std::invalid_argument("Число узлов N должно быть >= 4 для 5-точечной схемы!");
+        throw std::invalid_argument("Число узлов N должно быть >= 4!");
     }
 
     double h = 1.0 / (N + 1);
 
-    std::vector<std::vector<double>> A(N, std::vector<double>(N, 0.0));
+    std::vector<std::vector<double>> A(N, std::vector<double>(6, 0.0));
     std::vector<double> F(N, 0.0);
 
     // 1. Узел x_1 (i = 0)
     double x1 = 1.0 * h;
-    A[0][0] = 2.0 * h * h * h - 1.0;
-    A[0][1] = -2.0;
-    A[0][2] = 1.0;
+    A[0][3] = 2.0 * h * h * h - 1.0;
+    A[0][4] = -2.0;
+    A[0][5] = 1.0;
     F[0] = 2.0 * h * h * h * get_f(x1, alpha, func_id);
 
     // 2. Узел x_2 (i = 1)
     if (N > 1) {
         double x2 = 2.0 * h;
-        A[1][0] = 2.0;
-        A[1][1] = 2.0 * h * h * h;
-        A[1][2] = -2.0;
-        if (N > 2) A[1][3] = 1.0;
+        A[1][2] = 2.0;
+        A[1][3] = 2.0 * h * h * h;
+        A[1][4] = -2.0;
+        if (N > 2) A[1][5] = 1.0;
         F[1] = 2.0 * h * h * h * get_f(x2, alpha, func_id);
     }
 
     // 3. Внутренние узлы (i = 2 ... N-3)
     for (int i = 2; i <= N - 3; ++i) {
         double xi = (i + 1) * h;
-        A[i][i - 2] = -1.0;
-        A[i][i - 1] = 2.0;
-        A[i][i]     = 2.0 * h * h * h;
-        A[i][i + 1] = -2.0;
-        A[i][i + 2] = 1.0;
+        A[i][1] = -1.0;
+        A[i][2] = 2.0;
+        A[i][3] = 2.0 * h * h * h;
+        A[i][4] = -2.0;
+        A[i][5] = 1.0;
         F[i] = 2.0 * h * h * h * get_f(xi, alpha, func_id);
     }
 
@@ -75,10 +73,10 @@ GridResult solve_problem12(int N, double alpha, int func_id, bool verbose) {
     if (N >= 3) {
         int i = N - 2;
         double xi = (i + 1) * h;
-        if (i - 2 >= 0) A[i][i - 2] = -1.0;
-        A[i][i - 1] = 2.0;
-        A[i][i]     = 2.0 * h * h * h;
-        A[i][i + 1] = -2.0;
+        if (i - 2 >= 0) A[i][1] = -1.0;
+        A[i][2] = 2.0;
+        A[i][3] = 2.0 * h * h * h;
+        A[i][4] = -2.0;
         F[i] = 2.0 * h * h * h * get_f(xi, alpha, func_id) - alpha;
     }
 
@@ -86,65 +84,47 @@ GridResult solve_problem12(int N, double alpha, int func_id, bool verbose) {
     if (N >= 4) {
         int i = N - 1;
         double xi = (i + 1) * h;
-        A[i][i - 3] = 1.0;
-        A[i][i - 2] = -6.0;
-        A[i][i - 1] = 12.0;
-        A[i][i]     = 2.0 * h * h * h - 10.0;
+        A[i][0] = 1.0;
+        A[i][1] = -6.0;
+        A[i][2] = 12.0;
+        A[i][3] = 2.0 * h * h * h - 10.0;
         F[i] = 2.0 * h * h * h * get_f(xi, alpha, func_id) - 3.0 * alpha;
     }
 
-    // --- Замер времени решения СЛАУ ---
+    // Сохраняем исходные матрицы и векторы ДО решения СЛАУ
+    std::vector<std::vector<double>> A_orig = A;
+    std::vector<double> F_orig = F;
+
+    // Замер времени решения СЛАУ
     auto t_start = std::chrono::high_resolution_clock::now();
-    
     std::vector<double> u_inner = solve_band_system(A, F, 3, 2);
-    
     auto t_end = std::chrono::high_resolution_clock::now();
     double solve_time_ms = std::chrono::duration<double, std::milli>(t_end - t_start).count();
 
-    // --- Расчет вектора невязки R = A * u_inner - F ---
-    std::vector<double> R(N, 0.0);
+    // Расчет невязки R = A_orig * u_inner - F_orig
     double max_residual = 0.0;
     for (int i = 0; i < N; ++i) {
         double Ax_i = 0.0;
-        for (int j = 0; j < N; ++j) {
-            Ax_i += A[i][j] * u_inner[j];
+        int j_start = std::max(0, i - 3);
+        int j_end   = std::min(N - 1, i + 2);
+        for (int j = j_start; j <= j_end; ++j) {
+            Ax_i += A_orig[i][j - i + 3] * u_inner[j];
         }
-        R[i] = Ax_i - F[i];
-        if (std::abs(R[i]) > max_residual) {
-            max_residual = std::abs(R[i]);
+        double R_i = Ax_i - F_orig[i];
+        if (std::abs(R_i) > max_residual) {
+            max_residual = std::abs(R_i);
         }
     }
 
-    // --- Печать подробной информации при N <= 5 или флаге verbose ---
     if (N <= 5 || verbose) {
-        std::cout << "\n======================================================\n";
-        std::cout << " [DEBUG] ПОЛНЫЙ ВЫВОД ДЛЯ СЛАУ N = " << N << "\n";
-        std::cout << "======================================================\n";
-        
-        std::cout << "\n1. Матрица A (" << N << "x" << N << "):\n";
+        std::cout << "\n--- DEBUG: МАТРИЦА A (" << N << "x6) ---\n";
         for (int i = 0; i < N; ++i) {
-            std::cout << "  [строка " << i << "]: ";
-            for (int j = 0; j < N; ++j) {
-                std::cout << std::setw(10) << std::fixed << std::setprecision(4) << A[i][j] << " ";
+            std::cout << "  Row " << i << ": ";
+            for (int k = 0; k < 6; ++k) {
+                std::cout << std::setw(10) << std::fixed << std::setprecision(4) << A_orig[i][k] << " ";
             }
             std::cout << "\n";
         }
-
-        std::cout << "\n2. Вектор правой части F:\n";
-        for (int i = 0; i < N; ++i) {
-            std::cout << "  F[" << i << "] = " << std::scientific << std::setprecision(6) << F[i] << "\n";
-        }
-
-        std::cout << "\n3. Вектор решения u_inner:\n";
-        for (int i = 0; i < N; ++i) {
-            std::cout << "  u[" << i << "] = " << std::scientific << std::setprecision(6) << u_inner[i] << "\n";
-        }
-
-        std::cout << "\n4. Вектор невязки R = A*u - F:\n";
-        for (int i = 0; i < N; ++i) {
-            std::cout << "  R[" << i << "] = " << std::scientific << std::setprecision(6) << R[i] << "\n";
-        }
-        std::cout << "======================================================\n\n";
     }
 
     GridResult res;
@@ -195,7 +175,7 @@ GridResult solve_problem12(int N, double alpha, int func_id, bool verbose) {
 void save_to_csv(const GridResult& res, const std::string& filename) {
     std::ofstream file(filename);
     if (!file.is_open()) {
-        throw std::runtime_error("Не удалось открыть файл для записи: " + filename);
+        throw std::runtime_error("Не удалось открыть файл: " + filename);
     }
 
     file << std::scientific << std::setprecision(8);
