@@ -1,0 +1,16 @@
+\babel@toc {russian}{}\relax 
+\contentsline {section}{\numberline {1}Постановка задачи}{2}{section.1}%
+\contentsline {section}{\numberline {2}Теоретическая и алгоритмическая часть}{2}{section.2}%
+\contentsline {subsection}{\numberline {2.1}Анализ дифференциального уравнения и фундаментальная система решений}{2}{subsection.2.1}%
+\contentsline {subsection}{\numberline {2.2}Построение расчетной сетки и разностной схемы}{2}{subsection.2.2}%
+\contentsline {subsection}{\numberline {2.3}Аппроксимация граничных условий}{3}{subsection.2.3}%
+\contentsline {subsection}{\numberline {2.4}Формирование СЛАУ и метод пятидиагональной прогонки}{3}{subsection.2.4}%
+\contentsline {section}{\numberline {3}Тестирование программы}{3}{section.3}%
+\contentsline {subsection}{\numberline {3.1}Тест 1: Кубическое решение ($u^{(5)}(x) \equiv 0$)}{3}{subsection.3.1}%
+\contentsline {subsection}{\numberline {3.2}Тест 2: Подтверждение порядка сходимости $O(h^2)$}{4}{subsection.3.2}%
+\contentsline {section}{\numberline {4}Результаты расчетов}{4}{section.4}%
+\contentsline {subsection}{\numberline {4.1}Исследование влияния параметра граничного условия $\alpha $}{4}{subsection.4.1}%
+\contentsline {subsection}{\numberline {4.2}Сравнение решений для различных правых частей $f(x)$}{5}{subsection.4.2}%
+\contentsline {section}{\numberline {5}Выводы}{6}{section.5}%
+\contentsline {section}{\numberline {6}Список литературы}{6}{section.6}%
+\contentsline {section}{Приложение: Листинг кода на C++}{7}{section*.2}%
