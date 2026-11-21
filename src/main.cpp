@@ -8,14 +8,9 @@ void print_help() {
               << "Опции:\n"
               << "  --N <int>        Число внутренних узлов (N >= 4, по умолчанию: 100)\n"
               << "  --alpha <double> Параметр краевого условия u(1)=alpha (по умолчанию: 1.0)\n"
-              << "  --func <int>     ID правой части f(x):\n"
-              << "                     0: тест 3-й степени (u_exact = x^2 + (alpha-1)x^3)\n"
-              << "                     1: const = 1\n"
-              << "                     2: exp(x)\n"
-              << "                     3: sin(pi*x)\n"
-              << "                     4: тест 5-й степени (u_exact = x^5 + (alpha-1)x^2)\n"
+              << "  --func <int>     ID правой части f(x) (0..4, по умолчанию: 0)\n"
               << "  --out <string>   Путь к выходному CSV-файлу (по умолчанию: output.csv)\n"
-              << "  --verbose        Принудительный полный вывод матрицы A и невязки R\n"
+              << "  --verbose        Принудительный вывод компактной матрицы A\n"
               << "  --help           Показать эту справку\n";
 }
 
@@ -28,20 +23,50 @@ int main(int argc, char* argv[]) {
 
     for (int i = 1; i < argc; ++i) {
         std::string arg = argv[i];
-        if (arg == "--N" && i + 1 < argc) {
+        if (arg == "--N") {
+            if (i + 1 >= argc) {
+                std::cerr << "ОШИБКА: Флаг --N требует указания числа узлов!\n";
+                return 1;
+            }
             N = std::atoi(argv[++i]);
-        } else if (arg == "--alpha" && i + 1 < argc) {
+        } else if (arg == "--alpha") {
+            if (i + 1 >= argc) {
+                std::cerr << "ОШИБКА: Флаг --alpha требует числового значения!\n";
+                return 1;
+            }
             alpha = std::atof(argv[++i]);
-        } else if (arg == "--func" && i + 1 < argc) {
+        } else if (arg == "--func") {
+            if (i + 1 >= argc) {
+                std::cerr << "ОШИБКА: Флаг --func требует целочисленного значения!\n";
+                return 1;
+            }
             func_id = std::atoi(argv[++i]);
-        } else if (arg == "--out" && i + 1 < argc) {
+        } else if (arg == "--out") {
+            if (i + 1 >= argc) {
+                std::cerr << "ОШИБКА: Флаг --out требует указания пути к файлу!\n";
+                return 1;
+            }
             out_filename = argv[++i];
         } else if (arg == "--verbose") {
             verbose = true;
         } else if (arg == "--help") {
             print_help();
             return 0;
+        } else {
+            std::cerr << "ОШИБКА: Неизвестный параметр '" << arg << "'!\n";
+            print_help();
+            return 1;
         }
+    }
+
+    // --- Валидация параметров ---
+    if (N < 4) {
+        std::cerr << "ОШИБКА: Число узлов N должно быть >= 4 (передано N = " << N << ")!\n";
+        return 1;
+    }
+    if (func_id < 0 || func_id > 4) {
+        std::cerr << "ОШИБКА: Некорректный func_id = " << func_id << ". Допустимы только значения 0, 1, 2, 3, 4!\n";
+        return 1;
     }
 
     try {
@@ -57,14 +82,15 @@ int main(int argc, char* argv[]) {
                   << "  Время счета СЛАУ = " << res.solve_time_ms << " ms\n"
                   << "  Невязка ||Ax-F|| = " << std::scientific << res.residual_norm << "\n";
         
-        if (res.u_exact[0] != -1.0) {
+        // Исправленная проверка первого элемента вектора u_exact
+        if (!res.u_exact.empty() && res.u_exact[0] != -1.0) {
             std::cout << "  Max Ошибка |u-u*| = " << std::scientific << res.max_error << "\n";
         }
         std::cout << "------------------------------------------------------\n"
                   << "Результаты сохранены в: " << out_filename << "\n";
 
     } catch (const std::exception& e) {
-        std::cerr << "ОШИБКА: " << e.what() << "\n";
+        std::cerr << "ОШИБКА ВЫПОЛНЕНИЯ: " << e.what() << "\n";
         return 1;
     }
 
