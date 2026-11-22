@@ -9,13 +9,13 @@ struct GridResult {
     double h;
     double alpha;
     int func_id;
-    std::vector<double> x;        // Координаты всех узлов (0..N+1)
-    std::vector<double> u_num;    // Численное решение
-    std::vector<double> u_exact;  // Точное решение (если задано)
+    std::vector<double> x;        // Координаты узлов (0..N+1)
+    std::vector<double> u_num;
+    std::vector<double> u_exact;  // Точное решение (если есть)
     std::vector<double> error;    // Погрешность |u_num - u_exact|
     double max_error;             // Норма погрешности max|u_num - u_exact|
     double residual_norm;         // Норма невязки ||A*u - F||_inf
-    double solve_time_ms;         // Время решения СЛАУ в миллисекундах
+    double solve_time_ms;        
 };
 
 double get_f(double x, double alpha, int func_id);

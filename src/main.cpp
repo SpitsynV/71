@@ -59,7 +59,7 @@ int main(int argc, char* argv[]) {
         }
     }
 
-    // --- Валидация параметров ---
+    // --- Пров корректн параметров ---
     if (N < 4) {
         std::cerr << "ОШИБКА: Число узлов N должно быть >= 4 (передано N = " << N << ")!\n";
         return 1;
@@ -82,7 +82,6 @@ int main(int argc, char* argv[]) {
                   << "  Время счета СЛАУ = " << res.solve_time_ms << " ms\n"
                   << "  Невязка ||Ax-F|| = " << std::scientific << res.residual_norm << "\n";
         
-        // Исправленная проверка первого элемента вектора u_exact
         if (!res.u_exact.empty() && res.u_exact[0] != -1.0) {
             std::cout << "  Max Ошибка |u-u*| = " << std::scientific << res.max_error << "\n";
         }

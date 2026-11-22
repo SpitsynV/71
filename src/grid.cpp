@@ -41,14 +41,14 @@ GridResult solve_problem12(int N, double alpha, int func_id, bool verbose) {
     std::vector<std::vector<double>> A(N, std::vector<double>(6, 0.0));
     std::vector<double> F(N, 0.0);
 
-    // 1. Узел x_1 (i = 0)
+    // 1. Узел x_1
     double x1 = 1.0 * h;
     A[0][3] = 2.0 * h * h * h - 1.0;
     A[0][4] = -2.0;
     A[0][5] = 1.0;
     F[0] = 2.0 * h * h * h * get_f(x1, alpha, func_id);
 
-    // 2. Узел x_2 (i = 1)
+    // 2. Узел x_2
     if (N > 1) {
         double x2 = 2.0 * h;
         A[1][2] = 2.0;
@@ -69,7 +69,7 @@ GridResult solve_problem12(int N, double alpha, int func_id, bool verbose) {
         F[i] = 2.0 * h * h * h * get_f(xi, alpha, func_id);
     }
 
-    // 4. Предкрайний узел x_{N-1} (i = N-2)
+    // 4. Предпосл узел x_{N-1} 
     if (N >= 3) {
         int i = N - 2;
         double xi = (i + 1) * h;
@@ -80,7 +80,7 @@ GridResult solve_problem12(int N, double alpha, int func_id, bool verbose) {
         F[i] = 2.0 * h * h * h * get_f(xi, alpha, func_id) - alpha;
     }
 
-    // 5. Крайний узел x_N (i = N-1)
+    // 5. Посл узел x_N 
     if (N >= 4) {
         int i = N - 1;
         double xi = (i + 1) * h;
@@ -91,17 +91,16 @@ GridResult solve_problem12(int N, double alpha, int func_id, bool verbose) {
         F[i] = 2.0 * h * h * h * get_f(xi, alpha, func_id) - 3.0 * alpha;
     }
 
-    // Сохраняем исходные матрицы и векторы ДО решения СЛАУ
     std::vector<std::vector<double>> A_orig = A;
     std::vector<double> F_orig = F;
 
-    // Замер времени решения СЛАУ
+    // Замер времени решения
     auto t_start = std::chrono::high_resolution_clock::now();
     std::vector<double> u_inner = solve_band_system(A, F, 3, 2);
     auto t_end = std::chrono::high_resolution_clock::now();
     double solve_time_ms = std::chrono::duration<double, std::milli>(t_end - t_start).count();
 
-    // Расчет невязки R = A_orig * u_inner - F_orig
+    // Расчет невязки
     double max_residual = 0.0;
     for (int i = 0; i < N; ++i) {
         double Ax_i = 0.0;
@@ -115,7 +114,7 @@ GridResult solve_problem12(int N, double alpha, int func_id, bool verbose) {
             max_residual = std::abs(R_i);
         }
     }
-
+    /// Проверка на мал матр
     if (N <= 5 || verbose) {
         std::cout << "\n--- DEBUG: МАТРИЦА A (" << N << "x6) ---\n";
         for (int i = 0; i < N; ++i) {

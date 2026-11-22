@@ -8,7 +8,6 @@ import numpy as np
 import matplotlib.pyplot as plt
 import re
 
-# --- Настройка стилей для публикации/отчета ---
 plt.rcParams['font.size'] = 11
 plt.rcParams['lines.linewidth'] = 2.0
 plt.rcParams['axes.grid'] = True
@@ -28,19 +27,17 @@ def ensure_dirs():
 
 def run_cpp_solver(N, alpha, func_id, csv_file):
     """
-    Запускает C++ бинарник с захватом вывода (без мусора в консоли)
-    и извлекает точное время счета СЛАУ из stdout C++ ядра.
+    Запускает C++ бинарник
+    и извлекает точное время счета СЛАУ из C++.
     """
     cmd = [SOLVER_BIN, "--N", str(N), "--alpha", str(alpha), "--func", str(func_id), "--out", csv_file]
     
-    # capture_output=True полностью глушит выводы C++ в консоль
     res = subprocess.run(cmd, capture_output=True, text=True)
     
     if res.returncode != 0:
         print(f"[ОШИБКА] C++ вернул код {res.returncode} при N={N}: {res.stderr}")
         return 0.0, False
 
-    # Парсим значение res.solve_time_ms из консольного вывода C++
     match = re.search(r"Время счета СЛАУ\s*=\s*([\d\.]+)\s*ms", res.stdout)
     solve_time_ms = float(match.group(1)) if match else 0.0
 
@@ -64,14 +61,14 @@ def experiment_convergence():
         h = 1.0 / (N + 1)
         csv_file = os.path.join(DATA_DIR, f"conv_N{N}.csv")
         
-        # Получаем время, замеренное внутри C++ ядра
+        # Получаем время, замеренное внутри C++
         time_ms, success = run_cpp_solver(N, alpha, func_id, csv_file)
         
         if success:
             df = pd.read_csv(csv_file)
             max_err = df['error'].max()
-            
-            # Коэффициент уменьшения ошибки E(h)/E(h/2) -> стремится к 4.00
+            # E(h)=||e||=||u-u*||
+            # Коэффициент уменьшения ошибки E(h)/E(h/2) -> долж быть около 4.00
             ratio = (prev_error / max_err) if (prev_error is not None and max_err > 0) else 0.0
 
             results.append({
@@ -85,7 +82,7 @@ def experiment_convergence():
 
     df_res = pd.DataFrame(results)
 
-    # 1. Вывод чистой таблицы в консоль
+    # 1. Вывод таблицы в консоль
     print("\n--- Таблица сходимости (func_id = 4) ---")
     print(f"{'N':>6} | {'h':>12} | {'Max Error':>14} | {'Ratio':>8} | {'Время C++ (мс)':>14}")
     print("-" * 62)
@@ -110,7 +107,7 @@ def experiment_convergence():
         f.write("\\end{tabular}\n\\end{table}\n")
     print(f"[OK] LaTeX-таблица сохранена в: {tex_path}")
 
-# 3. График сходимости в двойном логарифмическом масштабе (Log-Log Plot)
+# 3. График сходимости (Log-Log Plot)
     plt.figure(figsize=(7, 5), dpi=300)
 
     h_vals = df_res['h'].values
@@ -141,7 +138,7 @@ def experiment_convergence():
     plt.xlabel(r'Шаг сетки $h$', fontsize=11)
     plt.ylabel(
         r'Максимальная погрешность $\|e\|_C$', fontsize=11
-    )  # Вернули стандартную вертикальную подпись
+    )
     plt.title(
         r'Зависимость погрешности от шага сетки $h$', fontsize=12, pad=10
     )
@@ -201,8 +198,8 @@ def experiment_rhs_comparison(alpha=0.0):
       f" (alpha={alpha})..."
   )
   N = 200
-  funcs = {1: "$f(x)=1$", 2: "$f(x)=e^x$", 3: "$f(x)=\\sin(\\pi x)$"}
-
+  funcs = {1: "$f(x)=1$", 2: "$f(x)=e^x$", 3: "$f(x)=\\sin(\\pi x)$" #, 4:"$f(x)=x^5+...$"}
+    }
   plt.figure(figsize=(8, 5))
 
   for func_id, label in funcs.items():
@@ -214,7 +211,6 @@ def experiment_rhs_comparison(alpha=0.0):
   plt.xlabel("Координата $x$")
   plt.ylabel("Решение $u(x)$")
 
-  # Используем rf"..." для подстановки переменной {alpha} и поддержки LaTeX \alpha
   plt.title(rf"Сравнение решений для разных $f(x)$ (при $\alpha = {alpha}$)")
 
   plt.legend()
@@ -236,7 +232,6 @@ def compile_latex_report():
         print(f"[!] Файл {os.path.join(report_dir, tex_file)} не найден.")
         return
 
-    # Проверяем наличие pdflatex
     if subprocess.run(["which", "pdflatex"], capture_output=True).returncode != 0:
         print("[!] pdflatex не установлен в системе. Установите: sudo apt install texlive-full")
         return
@@ -257,7 +252,7 @@ def compile_latex_report():
         print(f"[ERROR] Ошибка компиляции LaTeX. Проверьте лог report/report.log")
 
 if __name__ == "__main__":
-    ensure_dirs()
+    ensure_dirs()#проверить директории
     
     # 0. Проверяем C++ бинарник
     if not os.path.exists(SOLVER_BIN):
@@ -269,7 +264,7 @@ if __name__ == "__main__":
     experiment_alpha_study()
     experiment_rhs_comparison()
 
-    # 2. Сборка итогового PDF-отчета
+    # 2. Сборка PDF-отчета
     compile_latex_report()
 
     print("\n=======================================================")
