@@ -110,26 +110,60 @@ def experiment_convergence():
         f.write("\\end{tabular}\n\\end{table}\n")
     print(f"[OK] LaTeX-таблица сохранена в: {tex_path}")
 
-    # 3. Построение графика сходимости
-    os.makedirs(FIG_DIR, exist_ok=True)
-    plt.figure(figsize=(7, 5))
-    plt.loglog(df_res['h'], df_res['max_error'], 'o-', label=r'Численная погрешность $\|u - u_{h}\|_C$')
-    
-    h_ref = df_res['h'].values
-    err_ref = df_res['max_error'].iloc[0] * (h_ref / h_ref[0])**2
-    plt.loglog(h_ref, err_ref, 'k--', label=r'Теоретический порядок $O(h^2)$')
+# 3. График сходимости в двойном логарифмическом масштабе (Log-Log Plot)
+    plt.figure(figsize=(7, 5), dpi=300)
 
-    plt.xlabel("Шаг сетки $h$ (log scale)")
-    plt.ylabel("Максимальная погрешность (log scale)")
-    plt.title("Зависимость погрешности от шага сетки $h$")
-    plt.legend()
-    plt.grid(True, which="both", ls="--")
-    
-    fig_path = os.path.join(FIG_DIR, "convergence_plot.pdf")
+    h_vals = df_res['h'].values
+    err_vals = df_res['max_error'].values
+
+    # Численная погрешность
+    plt.loglog(
+        h_vals,
+        err_vals,
+        'o-',
+        color='#1f77b4',
+        linewidth=2,
+        markersize=5,
+        label=r'Численная погрешность $\|u - u_h\|_C$',
+    )
+
+    #теоретическая прямая O(h^2): E = C * h^2
+    err_ref = (err_vals[0]) * (h_vals / h_vals[0]) ** 2
+    plt.loglog(
+        h_vals,
+        err_ref,
+        'k--',
+        linewidth=1.5,
+        color="#df0d0d",
+        label=r'Теоретический порядок $O(h^2)$',
+    )
+
+    plt.xlabel(r'Шаг сетки $h$', fontsize=11)
+    plt.ylabel(
+        r'Максимальная погрешность $\|e\|_C$', fontsize=11
+    )  # Вернули стандартную вертикальную подпись
+    plt.title(
+        r'Зависимость погрешности от шага сетки $h$', fontsize=12, pad=10
+    )
+
+    plt.grid(True, which='major', linestyle='-', alpha=0.4, color='#888888')
+    plt.grid(True, which='minor', linestyle=':', alpha=0.2, color='#aaaaaa')
+    plt.legend(
+        fontsize=10,
+        loc='upper left',
+        frameon=True,
+        facecolor='white',
+        framealpha=0.9,
+    )
+
+    plt.tight_layout()
+
+    os.makedirs(FIG_DIR, exist_ok=True)
+    fig_path = os.path.join(FIG_DIR, 'convergence_plot.pdf')
     plt.savefig(fig_path)
-    plt.savefig(os.path.join(FIG_DIR, "convergence_plot.png"))
+    plt.savefig(os.path.join(FIG_DIR, 'convergence_plot.png'))
     plt.close()
-    print(f"[OK] График сходимости сохранен в: {fig_path}")
+    print(f'[OK] График сохранен в: {fig_path}')
 
 def experiment_alpha_study():
     """
@@ -160,38 +194,37 @@ def experiment_alpha_study():
     plt.close()
     print(f"[OK] График влияния alpha сохранен в: {fig_path}")
 
-def experiment_rhs_comparison():
-    """
-    Эксперимент 3: Сравнение решений для различных правых частей f(x).
-    """
-    print("\n[--->] Запуск Эксперимента 3: Сравнение решений для разных f(x)...")
-    N = 200
-    alpha = 1.0
-    funcs = {
-        1: "const $f(x)=1$",
-        2: "$f(x)=e^x$",
-        3: "$f(x)=\\sin(\\pi x)$"
-    }
+def experiment_rhs_comparison(alpha=0.0):
+  """Эксперимент 3: Сравнение решений для различных правых частей f(x)."""
+  print(
+      f"\n[--->] Запуск Эксперимента 3: Сравнение решений для разных f(x)"
+      f" (alpha={alpha})..."
+  )
+  N = 200
+  funcs = {1: "$f(x)=1$", 2: "$f(x)=e^x$", 3: "$f(x)=\\sin(\\pi x)$"}
 
-    plt.figure(figsize=(8, 5))
+  plt.figure(figsize=(8, 5))
 
-    for func_id, label in funcs.items():
-        csv_file = os.path.join(DATA_DIR, f"rhs_f{func_id}.csv")
-        if run_cpp_solver(N, alpha, func_id, csv_file):
-            df = pd.read_csv(csv_file)
-            plt.plot(df['x'], df['u_num'], label=label)
+  for func_id, label in funcs.items():
+    csv_file = os.path.join(DATA_DIR, f"rhs_f{func_id}.csv")
+    if run_cpp_solver(N, alpha, func_id, csv_file):
+      df = pd.read_csv(csv_file)
+      plt.plot(df["x"], df["u_num"], label=label)
 
-    plt.xlabel("Координата $x$")
-    plt.ylabel("Решение $u(x)$")
-    plt.title(f"Сравнение решений для разных $f(x)$ (при $\\alpha=1.0$)")
-    plt.legend()
-    plt.grid(True)
-    
-    fig_path = os.path.join(FIG_DIR, "rhs_comparison.pdf")
-    plt.savefig(fig_path)
-    plt.savefig(os.path.join(FIG_DIR, "rhs_comparison.png"))
-    plt.close()
-    print(f"[OK] График сравнения правых частей сохранен в: {fig_path}")
+  plt.xlabel("Координата $x$")
+  plt.ylabel("Решение $u(x)$")
+
+  # Используем rf"..." для подстановки переменной {alpha} и поддержки LaTeX \alpha
+  plt.title(rf"Сравнение решений для разных $f(x)$ (при $\alpha = {alpha}$)")
+
+  plt.legend()
+  plt.grid(True)
+
+  fig_path = os.path.join(FIG_DIR, "rhs_comparison.pdf")
+  plt.savefig(fig_path)
+  plt.savefig(os.path.join(FIG_DIR, "rhs_comparison.png"))
+  plt.close()
+  print(f"[OK] График сравнения правых частей сохранен в: {fig_path}")
 
 def compile_latex_report():
     """Автоматическая компиляция отчета в LaTeX."""
@@ -215,7 +248,7 @@ def compile_latex_report():
     subprocess.run(cmd, cwd=report_dir, capture_output=True)
     
     print("  Проход 2/2...")
-    res = subprocess.run(cmd, cwd=report_dir, capture_output=True, text=True)
+    res = subprocess.run(cmd, cwd=report_dir, capture_output=True, text=True, errors="replace")
     
     pdf_path = os.path.join(report_dir, "report.pdf")
     if os.path.exists(pdf_path):
