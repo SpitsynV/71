@@ -23,7 +23,18 @@ def ensure_dirs():
     """Создание необходимых директорий."""
     for d in [DATA_DIR, FIG_DIR, TAB_DIR]:
         os.makedirs(d, exist_ok=True)
+def build_project():
+  """Автоматическая пересборка C++ проекта через make."""
+  print('[--->] Компиляция C++ проекта...')
+  res = subprocess.run(['make'], capture_output=True, text=True)
 
+  if res.returncode != 0:
+    print('[ОШИБКА СБОРКИ C++]:')
+    print(res.stderr)
+    return False
+
+  print('[OK] Проект успешно собран!')
+  return True
 
 def run_cpp_solver(N, alpha, func_id, csv_file):
     """
@@ -161,13 +172,115 @@ def experiment_convergence():
     plt.savefig(os.path.join(FIG_DIR, 'convergence_plot.png'))
     plt.close()
     print(f'[OK] График сохранен в: {fig_path}')
+def experiment_alpha_linearity():
+  """Эксперимент: Проверка линейной зависимости решения u(x) от параметра alpha.
+
+  Проверяется суперпозиция: u(x; alpha) == (1 - alpha)*u(x; 0) +
+  alpha*u(x; 1).
+  """
+  print(
+      "\n[--->] Запуск Эксперимента: Проверка линейности по параметру"
+      " alpha..."
+  )
+  N = 1000
+  func_id = 2  # f(x) = exp(x)
+
+  # 1. Базовые решения при alpha = 0.0 и alpha = 1.0
+  file_a0 = os.path.join(DATA_DIR, f"linearity_N{N}_a0.csv")
+  file_a1 = os.path.join(DATA_DIR, f"linearity_N{N}_a1.csv")
+
+  run_cpp_solver(N, 0.0, func_id, file_a0)
+  run_cpp_solver(N, 1.0, func_id, file_a1)
+
+  df_0 = pd.read_csv(file_a0)
+  df_1 = pd.read_csv(file_a1)
+
+  # 2. Набор тестовых значений alpha для проверки линейности
+  test_alphas = [-2.0, 0.5, 2.0]
+  more_alphas= [-3.0,-2.0,-1.0,-0.5,0.0,0.5,1.0,2.0,3.0]
+
+  plt.figure(figsize=(11, 4.5))
+
+  # График 1 (слева): Зависимость u(x_0) от alpha в 3 фиксированных точках x
+  plt.subplot(1, 2, 1)
+  x_targets = [0.25, 0.50, 0.75]
+  all_alphas = sorted([0.0, 1.0] + test_alphas+more_alphas)
+
+  for x_t in x_targets:
+    u_vals = []
+    for a in all_alphas:
+      csv_file = os.path.join(DATA_DIR, f"linearity_N{N}_a{a}.csv")
+      if not os.path.exists(csv_file):
+        run_cpp_solver(N, a, func_id, csv_file)
+      df = pd.read_csv(csv_file)
+      idx = (df['x'] - x_t).abs().idxmin()
+      u_vals.append(df.loc[idx, 'u_num'])
+
+    # СЫРАЯ F-СТРОКА fr"..."
+    plt.plot(
+        all_alphas,
+        u_vals,
+        'o--',
+        label=fr'$x = {x_t:.2f}$',
+        linewidth=1.5,
+        markersize=5,
+    )
+
+  plt.xlabel(r'Параметр $\alpha$')
+  plt.ylabel(r'Значение $u(x_0, \alpha)$')
+  plt.title(r'Линейность $u(x_0)$ по $\alpha$ в точках $x_0$')
+  plt.grid(True, ls=':')
+  plt.legend()
+
+    # График 2 (справа): знаковая невязка суперпозиции, умноженная на 10^9
+  plt.subplot(1, 2, 2)
+  max_errors = []
+  SCALE = 1e9
+
+  for a in test_alphas:
+    csv_file = os.path.join(DATA_DIR, f"linearity_N{N}_a{a}.csv")
+    if not os.path.exists(csv_file):
+      run_cpp_solver(N, a, func_id, csv_file)
+    df_test = pd.read_csv(csv_file)
+
+    # Дискретная суперпозиция и знаковая невязка
+    u_pred = (1.0 - a) * df_0['u_num'] + a * df_1['u_num']
+    signed_err = df_test['u_num'] - u_pred
+    max_err = signed_err.abs().max()
+    max_errors.append(max_err)
+
+    plt.plot(
+        df_test['x'],
+        signed_err * SCALE,
+        label=fr'$\alpha={a}$ (max: {max_err:.1e})',
+        linewidth=0.8,
+    )
+
+  plt.axhline(0.0, color='k', linewidth=0.5)
+  plt.xlabel(r'Координата $x$')
+  plt.ylabel(r'$(u_{\mathrm{числ}} - u_{\mathrm{теор}})\cdot 10^{9}$')
+  plt.title(r'Невязка принципа суперпозиции')
+  plt.grid(True, ls=':')
+  plt.legend(fontsize=8)
+
+  fig_path = os.path.join(FIG_DIR, 'alpha_linearity.pdf')
+  plt.savefig(fig_path, bbox_inches='tight')
+  plt.savefig(
+      os.path.join(FIG_DIR, 'alpha_linearity.png'), bbox_inches='tight'
+  )
+  plt.close()
+
+  print(
+      f'[OK] График линейности сохранен в: {fig_path} (Макс. погрешность:'
+      f' {max(max_errors):.2e})'
+  )
 
 def experiment_alpha_study():
     """
     Эксперимент 2: Исследование влияния параметра alpha на профиль решения u(x).
     """
     print("\n[--->] Запуск Эксперимента 2: Исследование влияния параметра alpha...")
-    N = 200
+    N = 1000
     func_id = 2  # f(x) = exp(x)
     alpha_values = [-2.0, -1.0, 0.0, 1.0, 3.0, 5.0]
 
@@ -190,6 +303,9 @@ def experiment_alpha_study():
     plt.savefig(os.path.join(FIG_DIR, "alpha_effects.png"), bbox_inches='tight')
     plt.close()
     print(f"[OK] График влияния alpha сохранен в: {fig_path}")
+    df0 = pd.read_csv("data/alpha_exp_a0.0.csv")
+    print("Минимум u(x) при alpha=0:", df0["u_num"].min())
+    print("Максимум u(x) при alpha=0:", df0["u_num"].max())
 
 def experiment_rhs_comparison(alpha=0.0):
   """Эксперимент 3: Сравнение решений для различных правых частей f(x)."""
@@ -197,9 +313,8 @@ def experiment_rhs_comparison(alpha=0.0):
       f"\n[--->] Запуск Эксперимента 3: Сравнение решений для разных f(x)"
       f" (alpha={alpha})..."
   )
-  N = 200
-  funcs = {1: "$f(x)=1$", 2: "$f(x)=e^x$", 3: "$f(x)=\\sin(\\pi x)$" #, 4:"$f(x)=x^5+...$"}
-    }
+  N = 1000
+  funcs = {1: "$f(x)=1$", 2: "$f(x)=e^x$", 3: "$f(x)=\\sin(\\pi x)$" , 4:"$f(x)=x^5+...$" , 5: "$f(x)=\\sin(5*\\pi x)$", 6:"$f(x)=e^x\\sin(\\pi x)$", 7:"$f(x)=e^{-x}$" }
   plt.figure(figsize=(8, 5))
 
   for func_id, label in funcs.items():
@@ -253,7 +368,7 @@ def compile_latex_report():
 
 if __name__ == "__main__":
     ensure_dirs()#проверить директории
-    
+    build_project() ##сборка здесь ???
     # 0. Проверяем C++ бинарник
     if not os.path.exists(SOLVER_BIN):
         print("[!] Бинарник solver не найден. Запускаем make...")
@@ -261,6 +376,7 @@ if __name__ == "__main__":
 
     # 1. Запуск расчетов и генерации графиков/таблиц
     experiment_convergence()
+    experiment_alpha_linearity()
     experiment_alpha_study()
     experiment_rhs_comparison()
 

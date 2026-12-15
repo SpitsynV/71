@@ -64,8 +64,8 @@ int main(int argc, char* argv[]) {
         std::cerr << "ОШИБКА: Число узлов N должно быть >= 4 (передано N = " << N << ")!\n";
         return 1;
     }
-    if (func_id < 0 || func_id > 4) {
-        std::cerr << "ОШИБКА: Некорректный func_id = " << func_id << ". Допустимы только значения 0, 1, 2, 3, 4!\n";
+    if (func_id < 0 || func_id > 7) {
+        std::cerr << "ОШИБКА: Некорректный func_id = " << func_id << ". Допустимы только значения 0...7 !\n";
         return 1;
     }
 

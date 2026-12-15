@@ -18,6 +18,12 @@ double get_f(double x, double alpha, int func_id) {
         return std::sin(M_PI * x);
     } else if (func_id == 4) {
         return (59.0 + alpha) * x * x + std::pow(x, 5);
+    } else if (func_id == 5) {
+        return std::sin(5.0 * M_PI * x);
+    } else if (func_id == 6) {
+        return std::exp(x)*std::sin(5.0 * M_PI * x);
+    } else if (func_id == 7) {
+        return std::exp(-x);
     }
     return 0.0;
 }
