@@ -33,6 +33,43 @@ double get_u_exact(double x, double alpha, int func_id) {
         return x * x + (alpha - 1.0) * x * x * x;
     } else if (func_id == 4) {
         return std::pow(x, 5) + (alpha - 1.0) * x * x;
+    } else if (func_id == 3 || func_id == 5) { // Поддерживаем sin(pi*x) и sin(5*pi*x)
+        double w = (func_id == 3) ? M_PI : 5.0 * M_PI;
+        double w3 = w * w * w;
+        double w6 = w3 * w3;
+        
+        double A = 1.0 / (1.0 + w6);
+        double B = w3 / (1.0 + w6);
+        
+        // Коэффициенты матрицы 3x3 из теории получили...
+        double s3 = std::sqrt(3.0) / 2.0;
+        double e_half = std::exp(0.5);
+        double e_minus1 = std::exp(-1.0);
+        
+        double m20 = -1.0, m21 = 0.5, m22 = s3;
+        double m30 = e_minus1, m31 = e_half * std::cos(s3), m32 = e_half * std::sin(s3);
+        
+        // Правая часть системы для C1, C2, C3
+        double r1 = -B;
+        double r2 = -A * w;
+        double r3 = alpha - A * std::sin(w) - B * std::cos(w);
+        
+        // Решение системы 3x3 методом Крамера
+        double detM = 1.0 * (m21 * m32 - m22 * m31) - 1.0 * (m20 * m32 - m22 * m30);
+        
+        double detC1 = r1 * (m21 * m32 - m22 * m31) - 1.0 * (r2 * m32 - m22 * r3);
+        double detC2 = 1.0 * (r2 * m32 - m22 * r3) - r1 * (m20 * m32 - m22 * m30);
+        double detC3 = 1.0 * (m21 * r3 - r2 * m31) - 1.0 * (m20 * r3 - r2 * m30) + r1 * (m20 * m31 - m21 * m30);
+        
+        double C1 = detC1 / detM;
+        double C2 = detC2 / detM;
+        double C3 = detC3 / detM;
+        
+        // Итоговое точное решение
+        double v = C1 * std::exp(-x) + std::exp(0.5 * x) * (C2 * std::cos(s3 * x) + C3 * std::sin(s3 * x));
+        double up = A * std::sin(w * x) + B * std::cos(w * x);
+        
+        return v + up;
     }
     return -1.0; 
 }

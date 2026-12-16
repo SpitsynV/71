@@ -314,29 +314,65 @@ def experiment_rhs_comparison(alpha=0.0):
       f" (alpha={alpha})..."
   )
   N = 1000
-  funcs = {1: "$f(x)=1$", 2: "$f(x)=e^x$", 3: "$f(x)=\\sin(\\pi x)$" , 4:"$f(x)=x^5+...$" , 5: "$f(x)=\\sin(5*\\pi x)$", 6:"$f(x)=e^x\\sin(\\pi x)$", 7:"$f(x)=e^{-x}$" }
-  plt.figure(figsize=(8, 5))
 
-  for func_id, label in funcs.items():
-    csv_file = os.path.join(DATA_DIR, f"rhs_f{func_id}.csv")
-    if run_cpp_solver(N, alpha, func_id, csv_file):
+  # 1. Группа 1: Гладкие и полиномиальные правые части
+  funcs_smooth = {
+      1: r"$f(x)=1$",
+      2: r"$f(x)=e^x$",
+      7: r"$f(x)=e^{-x}$",
+      4: r"$f(x)=x^5 + \dots$",
+  }
+
+  # 2. Группа 2: Осциллирующие и модулированные правые части
+  funcs_osc = {
+      3: r"$f(x)=\sin(\pi x)$",
+      5: r"$f(x)=\sin(5\pi x)$",
+      6: r"$f(x)=e^x \sin(5\pi x)$",
+  }
+
+  # Создаем вертикальную фигуру (2 строки, 1 колонка)
+  fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(9, 10))
+
+  # --- Верхний график (а): Гладкие функции ---
+  for func_id, label in funcs_smooth.items():
+    csv_file = os.path.join(DATA_DIR, f"rhs_N{N}_f{func_id}.csv")
+    _, ok = run_cpp_solver(N, alpha, func_id, csv_file)
+    if ok:
       df = pd.read_csv(csv_file)
-      plt.plot(df["x"], df["u_num"], label=label)
+      ax1.plot(df["x"], df["u_num"], label=label, linewidth=1.8)
 
-  plt.xlabel("Координата $x$")
-  plt.ylabel("Решение $u(x)$")
+  ax1.set_xlabel(r"Координата $x$")
+  ax1.set_ylabel(r"Решение $u(x)$")
+  ax1.set_title(r"а) Гладкие и полиномиальные правые части $f(x)$")
+  ax1.grid(True, ls=":")
+  ax1.legend(loc="upper left")
 
-  plt.title(rf"Сравнение решений для разных $f(x)$ (при $\alpha = {alpha}$)")
+  # --- Нижний график (б): Осциллирующие функции ---
+  for func_id, label in funcs_osc.items():
+    csv_file = os.path.join(DATA_DIR, f"rhs_N{N}_f{func_id}.csv")
+    _, ok = run_cpp_solver(N, alpha, func_id, csv_file)
+    if ok:
+      df = pd.read_csv(csv_file)
+      ax2.plot(df["x"], df["u_num"], label=label, linewidth=1.8)
 
-  plt.legend()
-  plt.grid(True)
+  ax2.set_xlabel(r"Координата $x$")
+  ax2.set_ylabel(r"Решение $u(x)$")
+  ax2.set_title(r"б) Осциллирующие и модулированные правые части $f(x)$")
+  ax2.grid(True, ls=":")
+  ax2.legend(loc="upper left")
+
+  plt.tight_layout()
 
   fig_path = os.path.join(FIG_DIR, "rhs_comparison.pdf")
-  plt.savefig(fig_path)
-  plt.savefig(os.path.join(FIG_DIR, "rhs_comparison.png"))
+  plt.savefig(fig_path, bbox_inches="tight")
+  plt.savefig(os.path.join(FIG_DIR, "rhs_comparison.png"), bbox_inches="tight")
   plt.close()
-  print(f"[OK] График сравнения правых частей сохранен в: {fig_path}")
-
+  print(
+      "[OK] Вертикальный график сравнения правых частей сохранен в:"
+      f" {fig_path}"
+  )
+####
+  
 def compile_latex_report():
     """Автоматическая компиляция отчета в LaTeX."""
     print("\n[--->] Запуск компиляции LaTeX отчета...")
