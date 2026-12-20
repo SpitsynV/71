@@ -49,7 +49,6 @@ double get_u_exact(double x, double alpha, int func_id) {
         double m20 = -1.0, m21 = 0.5, m22 = s3;
         double m30 = e_minus1, m31 = e_half * std::cos(s3), m32 = e_half * std::sin(s3);
         
-        // Правая часть системы для C1, C2, C3
         double r1 = -B;
         double r2 = -A * w;
         double r3 = alpha - A * std::sin(w) - B * std::cos(w);
@@ -157,7 +156,7 @@ GridResult solve_problem12(int N, double alpha, int func_id, bool verbose) {
             max_residual = std::abs(R_i);
         }
     }
-    /// Проверка на мал матр
+    /// Debug: явно посмотреть на мал матрицах
     if (N <= 5 || verbose) {
         std::cout << "\n--- DEBUG: МАТРИЦА A (" << N << "x6) ---\n";
         for (int i = 0; i < N; ++i) {
