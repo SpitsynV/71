@@ -172,6 +172,55 @@ def experiment_convergence():
     plt.savefig(os.path.join(FIG_DIR, 'convergence_plot.png'))
     plt.close()
     print(f'[OK] График сохранен в: {fig_path}')
+def experiment_conv_bound():
+    """
+    Эксперимент : Проверим что граничное условие слева приблизили 2 порядком.
+    """
+    print("\n[--->] Запуск Эксперимента : Проверка сходимости и времени работы...")
+    N_list = [10, 20, 40, 80, 160, 320, 640, 1280]
+    alpha = 2.0
+    func_id = 0
+    results = []
+    prev_error = None
+
+    for N in N_list:
+        h = 1.0 / (N + 1)
+        csv_file = os.path.join(DATA_DIR, f"conv_b_N{N}.csv")
+        time_ms, success = run_cpp_solver(N, alpha, func_id, csv_file)
+        if (success):
+                    df = pd.read_csv(csv_file)
+                    max_err = df['error'].max()
+                    # E(h)=||e||=||u-u*||
+                    # Коэффициент уменьшения ошибки E(h)/E(h/2) -> долж быть около 4.00
+                    ratio = (prev_error / max_err) if (prev_error is not None and max_err > 0) else 0.0
+        
+                    results.append({
+                        'N': N,
+                        'h': h,
+                        'max_error': max_err,
+                        'ratio': ratio,
+                        'time_ms': time_ms
+                    })
+                    prev_error = max_err
+    df_res = pd.DataFrame(results)
+    os.makedirs(TAB_DIR, exist_ok=True)
+    tex_path = os.path.join(TAB_DIR, "convergence_bound_table.tex")
+    with open(tex_path, "w", encoding="utf-8") as f:
+                    f.write("\\begin{table}[h!]\n\\centering\n")
+                    f.write("\\caption{Исследование сходимости для краевого условия (func\\_id = 0)}\n")
+                    f.write("\\label{tab:convergence_bound}\n")
+                    f.write("\\begin{tabular}{|c|c|c|c|c|}\n\\hline\n")
+                    f.write("$N$ & $h$ & Погрешность $\|e\|_C$ & Коэффициент $E(h)/E(h/2)$ & Время работы (мс) \\\\ \\hline\n")
+                    for idx, row in df_res.iterrows():
+                        ratio_str = f"{row['ratio']:.2f}" if idx > 0 else "-"
+                        time_str = f"{row['time_ms']:.3f}" if row['time_ms'] >= 0.001 else "< 0.001"
+                        f.write(f"{int(row['N'])} & {row['h']:.5e} & {row['max_error']:.5e} & {ratio_str} & {time_str} \\\\ \\hline\n")
+                    f.write("\\end{tabular}\n\\end{table}\n")
+    print(f"[OK] LaTeX-таблица сохранена в: {tex_path}")
+        
+    
+    
+    
 def experiment_alpha_linearity():
   """Эксперимент: Проверка линейной зависимости решения u(x) от параметра alpha.
 
@@ -282,7 +331,7 @@ def experiment_alpha_study():
     print("\n[--->] Запуск Эксперимента 2: Исследование влияния параметра alpha...")
     N = 1000
     func_id = 2  # f(x) = exp(x)
-    alpha_values = [-2.0, -1.0, 0.0, 1.0, 3.0, 5.0]
+    alpha_values = [-2.0, -1.0,-0.1, 0.0,0.1, 1.0, 3.0, 5.0]
 
     plt.figure(figsize=(8, 5.5))
 
@@ -372,7 +421,36 @@ def experiment_rhs_comparison(alpha=0.0):
       f" {fig_path}"
   )
 ####
-  
+##
+def experiment_alpha_continuity():
+  """Тест 'продолжения по параметру': семейство решений при разных alpha. Должна быть непр завис"""
+  print("\n[--->] Запуск теста: Продолжение по параметру alpha...")
+  N = 1000
+  func_id = 2  # Например, f(x) = e^x
+  alpha_values = [-1.0, -0.5, -0.1, 0.0, 0.1, 0.5, 1.0]
+
+  plt.figure(figsize=(8, 5))
+
+  for alpha in alpha_values:
+    csv_file = os.path.join(DATA_DIR, f"continuation_a{alpha}.csv")
+    solve_time, ok = run_cpp_solver(N, alpha, func_id, csv_file)
+    if ok:
+      df = pd.read_csv(csv_file)
+      plt.plot(df["x"], df["u_num"], label=rf"$\alpha = {alpha}$", linewidth=1.5)
+
+  plt.xlabel(r"Координата $x$")
+  plt.ylabel(r"Решение $u(x)$")
+  plt.title(
+      r"Семейство решений при продолжении по параметру $\alpha$ ($f(x)=e^x$)"
+  )
+  plt.legend()
+  plt.grid(True, ls=":")
+
+  fig_path = os.path.join(FIG_DIR, "alpha_continuation.pdf")
+  plt.savefig(fig_path, bbox_inches="tight")
+  plt.close()
+  print(f"[OK] График продолжения по параметру сохранен в: {fig_path}")
+
 def compile_latex_report():
     """Автоматическая компиляция отчета в LaTeX."""
     print("\n[--->] Запуск компиляции LaTeX отчета...")
@@ -412,6 +490,7 @@ if __name__ == "__main__":
 
     # 1. Запуск расчетов и генерации графиков/таблиц
     experiment_convergence()
+    experiment_conv_bound()
     experiment_alpha_linearity()
     experiment_alpha_study()
     experiment_rhs_comparison()
